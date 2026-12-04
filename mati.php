@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Mati
- * Version: 2.7.0
+ * Version: 2.8.0
  * Description: コンテンツ保護・メタタグ管理・SEO設定を簡単に制御できるWordPressプラグイン。
  * Requires at least: 7.0
  * Tested up to: 7.1
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'MATI_VERSION', '2.7.0' );
+define( 'MATI_VERSION', '2.8.0' );
 define( 'MATI_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MATI_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'MATI_PLUGIN_FILE', __FILE__ );
@@ -45,6 +45,7 @@ class Mati {
 		require_once MATI_PLUGIN_DIR . 'includes/class-settings.php';
 		require_once MATI_PLUGIN_DIR . 'includes/class-admin.php';
 		require_once MATI_PLUGIN_DIR . 'includes/class-frontend.php';
+		require_once MATI_PLUGIN_DIR . 'includes/class-image-metadata.php';
 		require_once MATI_PLUGIN_DIR . 'includes/class-updater.php';
 	}
 
@@ -55,6 +56,8 @@ class Mati {
 		add_action( 'plugins_loaded', array( $this, 'maybe_upgrade' ) );
 
 		new Mati_Updater();
+
+		Mati_Image_Metadata::get_instance();
 
 		if ( is_admin() ) {
 			Mati_Admin::get_instance();
@@ -87,6 +90,11 @@ class Mati {
 		}
 
 		if ( version_compare( $previous_version, MATI_VERSION, '<' ) ) {
+			// 既存の画像にも AI 学習拒否の情報を書き込む（新規インストールを含む）
+			if ( version_compare( $previous_version, '2.8.0', '<' ) && ! empty( Mati_Settings::get_instance()->get_settings()['add_noai_meta'] ) ) {
+				Mati_Image_Metadata::get_instance()->start_sync( true );
+			}
+
 			update_option( 'mati_version', MATI_VERSION );
 		}
 	}

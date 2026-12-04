@@ -257,19 +257,43 @@
 		// ========================================
 
 		$('#mati-disable-text-selection').on('change', function() {
-			$('.mati-text-selection-category').prop('checked', false);
-			$('#mati-text-selection-category-label').text(
-				$(this).prop('checked') ? '制限から除外するカテゴリー' : '制限するカテゴリー'
-			);
+			const prefix = $(this).prop('checked') ? '制限から除外する' : '制限する';
+			$('.mati-text-selection-item').prop('checked', false);
+			$('.mati-text-selection-label').each(function() {
+				$(this).text(prefix + $(this).data('noun'));
+			});
 		});
 
-		// カテゴリー一覧の折りたたみ（11件目以降の表示/非表示）
-		$('.mati-category-more').on('click', function() {
+		// カテゴリー・固定ページ一覧の折りたたみ（11件目以降の表示/非表示）
+		$('.mati-checklist-more').on('click', function() {
 			const $button = $(this);
-			const $checklist = $button.closest('.mati-category-checklist');
+			const $checklist = $button.closest('.mati-checklist');
 			const collapsed = $checklist.toggleClass('is-collapsed').hasClass('is-collapsed');
 			$button.text(collapsed ? $button.data('more-label') : $button.data('less-label'));
 		});
+
+		// ========================================
+		// 既存画像へのメタデータ反映: 画面を開いているあいだは画面からも進める
+		// ========================================
+
+		const $imageSync = $('#mati-image-sync-status');
+
+		function runImageSync() {
+			$.post(matiData.ajaxurl, { action: 'mati_image_sync', nonce: matiData.nonce })
+				.done(function(response) {
+					if (!response.success) {
+						return;
+					}
+					$imageSync.text(response.data.message);
+					if (!response.data.finished) {
+						setTimeout(runImageSync, response.data.waiting ? 10000 : 0);
+					}
+				});
+		}
+
+		if ($imageSync.length) {
+			runImageSync();
+		}
 
 		// ========================================
 		// 入力フィールドでのEnterキーによるフォーム送信を防止

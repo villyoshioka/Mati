@@ -312,11 +312,15 @@ class Mati_Admin {
 									AI学習防止メタタグを追加
 									<span class="nau-tooltip-wrapper">
 										<span class="nau-tooltip-trigger" tabindex="0" role="button" aria-label="詳細を表示" aria-expanded="false">?</span>
-										<span class="nau-tooltip-content" role="tooltip">AIクローラーに対して学習拒否の意思表示を行います。<br>TDM Reservation Protocol（TDMRep）による拒否表明もあわせて行います</span>
+										<span class="nau-tooltip-content" role="tooltip">AIクローラーに対して学習拒否の意思表示を行います。<br>TDM Reservation Protocol（TDMRep）による拒否表明もあわせて行います。<br>JPEG・PNG・WebP の画像ファイル（サイズ違いを含む）にも、AI学習を拒否する情報（IPTC）を書き込みます</span>
 									</span>
 								</label>
 							</div>
-							<div class="nau-form-group" id="mati-tdm-policy-group" <?php echo empty( $settings['add_noai_meta'] ) ? 'style="display:none;"' : ''; ?>>
+							<?php $image_sync = get_option( Mati_Image_Metadata::STATE_OPTION ); ?>
+						<?php if ( is_array( $image_sync ) ) : ?>
+						<p class="description" id="mati-image-sync-status" role="status"><?php echo esc_html( Mati_Image_Metadata::get_instance()->get_status_message( $image_sync ) ); ?></p>
+						<?php endif; ?>
+						<div class="nau-form-group" id="mati-tdm-policy-group" <?php echo empty( $settings['add_noai_meta'] ) ? 'style="display:none;"' : ''; ?>>
 								<label>
 									TDMRep ポリシーURL（任意）
 									<span class="nau-tooltip-wrapper">
@@ -678,53 +682,27 @@ class Mati_Admin {
 								テキスト選択禁止
 								<span class="nau-tooltip-wrapper">
 									<span class="nau-tooltip-trigger" tabindex="0" role="button" aria-label="詳細を表示" aria-expanded="false">?</span>
-									<span class="nau-tooltip-content" role="tooltip">テキストの選択・コピーを無効化します。ONのときチェックしたカテゴリーは制限の対象外、OFFのときチェックしたカテゴリーのみ制限されます</span>
+									<span class="nau-tooltip-content" role="tooltip">テキストの選択・コピーを無効化します。ONのときチェックしたカテゴリー・固定ページは制限の対象外、OFFのときチェックしたものだけ制限されます</span>
 								</span>
 							</label>
 						</div>
-						<div class="nau-form-group">
-							<label>
-								<span id="mati-text-selection-category-label"><?php echo ! empty( $settings['disable_text_selection'] ) ? '制限から除外するカテゴリー' : '制限するカテゴリー'; ?></span>
-								<span class="nau-tooltip-wrapper">
-									<span class="nau-tooltip-trigger" tabindex="0" role="button" aria-label="詳細を表示" aria-expanded="false">?</span>
-									<span class="nau-tooltip-content" role="tooltip">テキスト選択禁止がONのときはチェックしたカテゴリーを制限から除外し、OFFのときはチェックしたカテゴリーのみ制限します。ON/OFFを切り替えるとチェックはクリアされます</span>
-								</span>
-							</label>
-							<?php
-							$text_selection_categories = get_categories( array( 'hide_empty' => false ) );
-							$selected_category_ids     = array_map( 'intval', (array) ( $settings['text_selection_categories'] ?? array() ) );
-							?>
-							<?php if ( empty( $text_selection_categories ) ) : ?>
-								<p class="description">カテゴリーがありません。</p>
-							<?php else : ?>
-								<?php
-								// 11件目以降は折りたたむ。ただし折りたたみ対象に選択済みがある場合は最初から展開する
-								$visible_limit = 10;
-								$extra_count   = max( 0, count( $text_selection_categories ) - $visible_limit );
-								$has_selected_extra = false;
-								foreach ( array_slice( $text_selection_categories, $visible_limit ) as $extra_category ) {
-									if ( in_array( (int) $extra_category->term_id, $selected_category_ids, true ) ) {
-										$has_selected_extra = true;
-										break;
-									}
-								}
-								$is_collapsed = ( $extra_count > 0 && ! $has_selected_extra );
-								?>
-								<div class="mati-category-checklist<?php echo $is_collapsed ? ' is-collapsed' : ''; ?>">
-									<?php foreach ( $text_selection_categories as $index => $category ) : ?>
-										<label class="mati-category-checklist-item<?php echo $index >= $visible_limit ? ' mati-category-extra' : ''; ?>">
-											<input type="checkbox" class="mati-text-selection-category" name="text_selection_categories[]" value="<?php echo esc_attr( (string) $category->term_id ); ?>" <?php checked( in_array( (int) $category->term_id, $selected_category_ids, true ) ); ?>>
-											<?php echo esc_html( $category->name ); ?>
-										</label>
-									<?php endforeach; ?>
-									<?php if ( $extra_count > 0 ) : ?>
-										<button type="button" class="mati-category-more" data-more-label="残り<?php echo esc_attr( (string) $extra_count ); ?>件を表示" data-less-label="折りたたむ">
-											<?php echo $is_collapsed ? '残り' . esc_html( (string) $extra_count ) . '件を表示' : '折りたたむ'; ?>
-										</button>
-									<?php endif; ?>
-								</div>
-							<?php endif; ?>
-						</div>
+						<?php
+						$text_selection_on = ! empty( $settings['disable_text_selection'] );
+
+						$category_items = array();
+						foreach ( get_categories( array( 'hide_empty' => false ) ) as $category ) {
+							$category_items[ (int) $category->term_id ] = $category->name;
+						}
+
+						// 投稿ページに割り当てた固定ページは一覧として表示されるため、指定しても効かない
+						$page_items = array();
+						foreach ( get_pages( array( 'exclude' => array( (int) get_option( 'page_for_posts' ) ) ) ) as $page ) {
+							$page_items[ (int) $page->ID ] = '' !== $page->post_title ? $page->post_title : '（タイトルなし）';
+						}
+
+						$this->render_text_selection_checklist( 'categories', 'カテゴリー', $category_items, $settings['text_selection_categories'] ?? array(), $text_selection_on );
+						$this->render_text_selection_checklist( 'pages', '固定ページ', $page_items, $settings['text_selection_pages'] ?? array(), $text_selection_on );
+						?>
 						<div class="nau-form-group">
 							<label>
 								iframe埋め込み許可ドメイン
@@ -793,6 +771,50 @@ class Mati_Admin {
 				Mati <a href="https://github.com/villyoshioka/mati/releases/tag/v<?php echo esc_attr( MATI_VERSION ); ?>" target="_blank" rel="noopener noreferrer">v<?php echo esc_html( MATI_VERSION ); ?></a>
 			</div>
 
+		</div>
+		<?php
+	}
+
+	/**
+	 * テキスト選択禁止の対象を選ぶチェックリスト（カテゴリー・固定ページ共通）
+	 *
+	 * 11件目以降は折りたたむ。ただし折りたたみ対象に選択済みがある場合は最初から展開する。
+	 *
+	 * @param string             $key      設定キーの末尾（text_selection_{$key}）
+	 * @param array<int, string> $items    ID => 表示名
+	 * @param mixed              $selected 保存済みのIDの配列
+	 */
+	private function render_text_selection_checklist( string $key, string $noun, array $items, mixed $selected, bool $text_selection_on ): void {
+		$selected_ids  = array_map( 'intval', (array) $selected );
+		$visible_limit = 10;
+		$extra_count   = max( 0, count( $items ) - $visible_limit );
+		$is_collapsed  = $extra_count > 0 && empty( array_intersect( array_slice( array_keys( $items ), $visible_limit ), $selected_ids ) );
+		?>
+		<div class="nau-form-group">
+			<label>
+				<span class="mati-text-selection-label" data-noun="<?php echo esc_attr( $noun ); ?>"><?php echo esc_html( ( $text_selection_on ? '制限から除外する' : '制限する' ) . $noun ); ?></span>
+				<span class="nau-tooltip-wrapper">
+					<span class="nau-tooltip-trigger" tabindex="0" role="button" aria-label="詳細を表示" aria-expanded="false">?</span>
+					<span class="nau-tooltip-content" role="tooltip">テキスト選択禁止がONのときはチェックした<?php echo esc_html( $noun ); ?>を制限から除外し、OFFのときはチェックした<?php echo esc_html( $noun ); ?>のみ制限します。ON/OFFを切り替えるとチェックはクリアされます</span>
+				</span>
+			</label>
+			<?php if ( empty( $items ) ) : ?>
+				<p class="description"><?php echo esc_html( $noun ); ?>がありません。</p>
+			<?php else : ?>
+				<div class="mati-checklist<?php echo $is_collapsed ? ' is-collapsed' : ''; ?>">
+					<?php foreach ( array_keys( $items ) as $index => $id ) : ?>
+						<label class="mati-checklist-item<?php echo $index >= $visible_limit ? ' mati-checklist-extra' : ''; ?>">
+							<input type="checkbox" class="mati-text-selection-item" name="<?php echo esc_attr( 'text_selection_' . $key ); ?>[]" value="<?php echo esc_attr( (string) $id ); ?>" <?php checked( in_array( $id, $selected_ids, true ) ); ?>>
+							<?php echo esc_html( $items[ $id ] ); ?>
+						</label>
+					<?php endforeach; ?>
+					<?php if ( $extra_count > 0 ) : ?>
+						<button type="button" class="mati-checklist-more" data-more-label="残り<?php echo esc_attr( (string) $extra_count ); ?>件を表示" data-less-label="折りたたむ">
+							<?php echo $is_collapsed ? '残り' . esc_html( (string) $extra_count ) . '件を表示' : '折りたたむ'; ?>
+						</button>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>
 		</div>
 		<?php
 	}

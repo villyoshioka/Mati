@@ -56,29 +56,29 @@ body.toplevel_page_mati #wpfooter {
 }
 
 /* ========================================
-   テキスト選択禁止: カテゴリー指定チェックリスト（Mati固有）
+   テキスト選択禁止: カテゴリー・固定ページ指定チェックリスト（Mati固有）
    ======================================== */
 
-.mati-category-checklist {
+.mati-checklist {
 	margin-top: 8px;
 }
 
-.mati-category-checklist .mati-category-checklist-item {
+.mati-checklist .mati-checklist-item {
 	display: flex;
 	align-items: center;
 	font-weight: 400;
 	margin-bottom: 16px;
 }
 
-.mati-category-checklist .mati-category-checklist-item:last-child {
+.mati-checklist .mati-checklist-item:last-child {
 	margin-bottom: 0;
 }
 
-.mati-category-checklist.is-collapsed .mati-category-extra {
+.mati-checklist.is-collapsed .mati-checklist-extra {
 	display: none;
 }
 
-.mati-category-more {
+.mati-checklist-more {
 	display: inline-block;
 	background: none;
 	border: 0;
@@ -89,7 +89,7 @@ body.toplevel_page_mati #wpfooter {
 	cursor: pointer;
 }
 
-.mati-category-more:hover {
+.mati-checklist-more:hover {
 	color: var(--wp-admin-theme-color-darker-10, var(--nau-color-primary-dark));
 	text-decoration: underline;
 }

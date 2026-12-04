@@ -104,6 +104,7 @@ class Mati_Settings {
 
 			'disable_text_selection'     => false,
 			'text_selection_categories'  => array(),
+			'text_selection_pages'       => array(),
 			'frame_ancestors_domains'    => '',
 			'hsts_enabled'               => false,
 			'hsts_days'                  => 183,
@@ -190,7 +191,8 @@ class Mati_Settings {
 		$sanitized['bing_verification']   = $this->sanitize_verification_code( $settings['bing_verification'] ?? '' );
 
 		$sanitized['fediverse_profile_urls'] = $this->sanitize_profile_urls( $settings['fediverse_profile_urls'] ?? array() );
-		$sanitized['text_selection_categories'] = $this->sanitize_category_ids( $settings['text_selection_categories'] ?? array() );
+		$sanitized['text_selection_categories'] = $this->sanitize_id_list( $settings['text_selection_categories'] ?? array() );
+		$sanitized['text_selection_pages']      = $this->sanitize_id_list( $settings['text_selection_pages'] ?? array() );
 		$sanitized['bluesky_profile_url'] = $this->sanitize_profile_url( $settings['bluesky_profile_url'] ?? '' );
 		$sanitized['bluesky_did'] = $this->sanitize_bluesky_did( $settings['bluesky_did'] ?? '' );
 		$sanitized['frame_ancestors_domains'] = $this->sanitize_frame_ancestors_domains( $settings['frame_ancestors_domains'] ?? '' );
@@ -262,22 +264,23 @@ class Mati_Settings {
 	}
 
 	/**
-	 * 投稿が文字選択禁止の対象か
+	 * 投稿・固定ページが文字選択禁止の対象か
 	 *
-	 * カテゴリー未指定時は disable_text_selection の値そのまま。
-	 * 指定ありの場合、ONなら指定カテゴリーを制限から除外し、OFFなら指定カテゴリーのみ制限する。
-	 * Carry Pod は Markdown 版で本文を出すかの判定に使う。
+	 * 固定ページは固定ページの指定、それ以外はカテゴリーの指定で判定する。
+	 * 指定が無ければ disable_text_selection の値そのまま。
+	 * 指定ありの場合、ONなら指定したものを制限から除外し、OFFなら指定したものだけ制限する。
 	 */
 	public function is_text_selection_protected( int $post_id, ?array $settings = null ): bool {
-		$settings     = $settings ?? $this->get_settings();
-		$enabled      = ! empty( $settings['disable_text_selection'] );
-		$category_ids = array_filter( array_map( 'intval', (array) ( $settings['text_selection_categories'] ?? array() ) ) );
+		$settings = $settings ?? $this->get_settings();
+		$enabled  = ! empty( $settings['disable_text_selection'] );
+		$is_page  = 'page' === get_post_type( $post_id );
+		$ids      = array_filter( array_map( 'intval', (array) ( $settings[ $is_page ? 'text_selection_pages' : 'text_selection_categories' ] ?? array() ) ) );
 
-		if ( empty( $category_ids ) ) {
+		if ( empty( $ids ) ) {
 			return $enabled;
 		}
 
-		$matches = has_category( $category_ids, $post_id );
+		$matches = $is_page ? in_array( $post_id, $ids, true ) : has_category( $ids, $post_id );
 
 		return $enabled ? ! $matches : $matches;
 	}
@@ -420,9 +423,9 @@ class Mati_Settings {
 	}
 
 	/**
-	 * カテゴリーID（term_id）の配列をサニタイズ（最大100個まで）
+	 * ID（カテゴリーの term_id・固定ページの投稿ID）の配列をサニタイズ（最大100個まで）
 	 */
-	private function sanitize_category_ids( array|string $ids ): array {
+	private function sanitize_id_list( array|string $ids ): array {
 		if ( ! is_array( $ids ) ) {
 			return array();
 		}
